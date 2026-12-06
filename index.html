@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="600">
+<meta name="robots" content="noindex,nofollow">
+<title>쇼츠 대시보드</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --up: #006c10;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --up: #53c556;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; min-height: 100vh; padding: 24px; }
+.wrap { max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 2px; font-weight: 600; }
+h2 { font-size: 16px; margin: 0 0 2px; font-weight: 600; }
+.sub { color: var(--ink2); font-size: 13px; margin: 0 0 12px; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 16px 18px; margin: 0 0 16px; }
+.tiles { display: grid; grid-template-columns: 1.3fr repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+.tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 14px 16px; }
+.tile .lab { color: var(--ink2); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.tile .val { font-size: 26px; font-weight: 600; margin-top: 2px; }
+.tile .hero { font-size: 48px; font-weight: 600; line-height: 1.1; margin-top: 4px; }
+.tile .note { color: var(--ink2); font-size: 12px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.dot.hollow { background: var(--surface) !important; border: 2px solid var(--ink2); }
+.filters { display: flex; gap: 6px; align-items: center; margin: 4px 0 12px; flex-wrap: wrap; }
+.filters .lab { color: var(--ink2); margin-right: 4px; }
+.filters button { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--ring); border-radius: 999px; padding: 4px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.filters button[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .grid2, .tiles { grid-template-columns: 1fr; } }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--ink2); font-size: 12px; margin: 4px 0 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lkey { display: inline-block; width: 16px; height: 2px; border-radius: 1px; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg .lbl { fill: var(--ink); font-size: 11px; }
+svg:focus { outline: 2px solid var(--axis); outline-offset: 2px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--ink2); font-weight: 500; border-bottom: 1px solid var(--axis); padding: 6px 8px; white-space: nowrap; }
+td { border-bottom: 1px solid var(--grid); padding: 6px 8px; vertical-align: top; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td .muted, .muted { color: var(--ink2); }
+.tag { display: inline-block; font-size: 11px; border: 1px solid var(--ink2); color: var(--ink2); border-radius: 4px; padding: 0 4px; margin-left: 4px; white-space: nowrap; }
+.chcell { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tablewrap { overflow-x: auto; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.15); display: none; z-index: 10; max-width: 340px; }
+#tip .hd { color: var(--ink2); margin-bottom: 4px; }
+#tip .row { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+#tip .row b { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+#tip .row span.t { color: var(--ink2); overflow: hidden; text-overflow: ellipsis; }
+.foot { color: var(--ink2); font-size: 12px; margin-top: 8px; }
+.foot code { background: var(--surface); border: 1px solid var(--ring); border-radius: 4px; padding: 1px 5px; }
+.warn { border-left: 3px solid var(--s2); padding-left: 10px; }
+.lastrun { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 12px 16px; margin: 8px 0 4px; }
+.lastrun .lab { color: var(--ink2); font-size: 13px; }
+.lastrun .when { font-size: 34px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.lastrun .ago { color: var(--ink2); font-size: 15px; font-weight: 500; margin-left: 8px; white-space: nowrap; }
+#tbl { min-width: 900px; }
+#cmp { min-width: 680px; }
+#cmp td:first-child, #tbl td:nth-child(2) { min-width: 200px; }
+@media (max-width: 600px) {
+  .viz-root { padding: 12px; }
+  .card { padding: 12px; }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tiles .tile:first-child { grid-column: 1 / -1; }
+  .tile .hero { font-size: 38px; }
+  .lastrun .when { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <h1>쇼츠 대시보드</h1>
+  <div class="lastrun"><div class="lab">마지막 수집 (한국 시각)</div><div class="when"><span id="lastwhen"></span><span class="ago" id="lastago"></span></div></div>
+  <p class="sub" id="asof"></p>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <h2>규칙 비교: 12-06 새 규칙(20~30초·강한 첫 프레임) vs 옛 규칙</h2>
+    <p class="sub" id="cmpsub"></p>
+    <div class="tablewrap"><table id="cmp"></table></div>
+  </div>
+
+  <div class="filters" id="filters"><span class="lab">채널</span></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>조회수 추이</h2>
+      <p class="sub">영상별 누적 조회수. 선은 게시 시각 0회에서 시작, 점은 수집 시점. 색은 채널.</p>
+      <div class="legend" id="lg1"></div>
+      <div id="line"></div>
+    </div>
+    <div class="card">
+      <h2>계속 시청함 vs 조회수</h2>
+      <p class="sub">오른쪽 위로 갈수록 붙잡고 퍼진 편. 올린 지 얼마 안 된 편은 아래에 있음(나이 차이 주의).</p>
+      <div class="legend" id="lg2"></div>
+      <div id="scatter"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>영상별 수치</h2>
+    <p class="sub" id="tblsub">조회수 순. 마지막 수집 기준.</p>
+    <div class="tablewrap"><table id="tbl"></table></div>
+  </div>
+
+  <div class="card" id="failcard" style="display:none"><h2>읽지 못한 항목 (마지막 수집)</h2><ul id="fails"></ul></div>
+
+  <div class="foot">
+    <p><b>사용법</b> — 수집(스튜디오에서 읽고 이 대시보드까지 다시 만듦): <code>ego-browser nodejs -e "await import('file:///C:/Users/user/ego/yt-stats/run.mjs')"</code> · 대시보드만 다시: <code>.\shorts.cmd dashboard</code></p>
+    <p>조회수 = 스튜디오 Shorts 목록의 정확한 수와 분석 개요 값 중 큰 쪽(막 올린 편은 목록이 늦게 갱신됨). 12-04·12-05 두 시점은 「쇼츠 수치 기록.md」에서 옮긴 값(12-05는 천 단위 반올림).
+    「계속 시청함」은 넘기지 않고 본 비율. 평균 시청 = 시청 시간 ÷ 조회수로 어림(시청 시간이 0.1시간 단위라 조회수가 수백 이하면 크게 흔들림). 최근 60분 조회수는 올린 지 48시간까지만 나오고 그 뒤로는 48시간 조회수를 보여 줌.
+    데이터 파일: <code>reports\analytics\*.json</code>, 생성기: <code>shorts\dashboard.py</code>, 수집기: <code>shorts\yt_stats.mjs</code>.</p>
+  </div>
+</div>
+<div id="tip" role="status"></div>
+</div>
+<script id="data" type="application/json">{"channels": {"5060": {"name": "5060톡"}, "동물": {"name": "동물속사정"}, "이슈": {"name": "이슈속사정"}}, "videos": [{"id": "-BKcglpQiIg", "ch": "5060", "job": "senior-elder-jobs-2027", "uploadDate": "2026-12-04", "title": "공무원 34년, 은퇴 뒤 유부초밥 가게로 출근합니다", "length": "0:37", "lengthSec": 37, "publishedAt": "2026-12-04 13:55", "rule": "old"}, {"id": "7T5I1k0O38Y", "ch": "5060", "job": "senior-wildfire-smoking-fine", "uploadDate": "2026-12-04", "title": "산에서 담배 한 대, 이제 과태료 100만 원입니다", "length": "0:35", "lengthSec": 35, "publishedAt": "2026-12-04 13:56", "rule": "old"}, {"id": "R4jm1tOiK0Q", "ch": "동물", "job": "zoo-ruihui-farewell", "uploadDate": "2026-12-04", "title": "마지막 산책, 루이바오·후이바오는 왜 네 살 전에 떠날까", "length": "0:34", "lengthSec": 34, "publishedAt": "2026-12-04 14:14", "rule": "old"}, {"id": "bX8xOVbermk", "ch": "동물", "job": "zoo-seal-maple", "uploadDate": "2026-12-04", "title": "엄마와 떨어져 통나무 더미에 실려 간 새끼 물범, 136일 만에 바다로", "length": "0:31", "lengthSec": 31, "publishedAt": "2026-12-04 14:22", "rule": "old"}, {"id": "8vlb0YdC3iE", "ch": "이슈", "job": "issue-glico-sign-off", "uploadDate": "2026-12-04", "title": "90년 넘은 오사카 명물, 글리코 간판 6대째 은퇴", "length": "0:32", "lengthSec": 32, "publishedAt": "2026-12-04 17:03", "rule": "old"}, {"id": "x_c8GAgsAzw", "ch": "이슈", "job": "issue-seoul-marathon-roads", "uploadDate": "2026-12-04", "title": "주말마다 막히던 서울 도심 마라톤, 내년엔 8개로", "length": "0:33", "lengthSec": 33, "publishedAt": "2026-12-04 17:04", "rule": "old"}, {"id": "U7IvBwG-Gt4", "ch": "동물", "job": "zoo-porcupine-glow", "uploadDate": "2026-12-06", "title": "자외선 손전등을 비추자 파랗게 빛난 멕시코 털호저", "length": "0:31", "lengthSec": 31, "publishedAt": "2026-12-06 17:57", "rule": "old"}, {"id": "pfpBGwqm9dM", "ch": "이슈", "job": "issue-wildlife-crossing", "uploadDate": "2026-12-06", "title": "하루 17만 대 달리는 고속도로 위, 동물만 건너는 다리", "length": "0:33", "lengthSec": 33, "publishedAt": "2026-12-06 17:59", "rule": "old"}, {"id": "7cRA00uLfaw", "ch": "5060", "job": "senior-onjeong-banchan", "uploadDate": "2026-12-06", "title": "혼자 사는 87세 할머니가 반찬을 받고 한 말", "length": "0:37", "lengthSec": 37, "publishedAt": "2026-12-06 18:00", "rule": "old"}, {"id": "CyQxHTQv4bk", "ch": "동물", "job": "zoo-barreleye", "uploadDate": "2026-12-06", "title": "눈처럼 보이는 두 점은 콧구멍, 진짜 눈은 투명한 머리 속", "length": "0:33", "lengthSec": 33, "publishedAt": "2026-12-06 18:20", "rule": "old"}, {"id": "kLH0YzpjFIc", "ch": "이슈", "job": "issue-choo-last-fight", "uploadDate": "2026-12-06", "title": "졌는데 파이트머니 기부 선언, 추성훈의 마지막 경기", "length": "0:31", "lengthSec": 31, "publishedAt": "2026-12-06 18:21", "rule": "old"}, {"id": "C-LGH-slP7s", "ch": "5060", "job": "senior-patrol-fire-blanket", "uploadDate": "2026-12-06", "title": "소화기가 다 떨어지자, 경찰관은 이불을 들었습니다", "length": "0:34", "lengthSec": 34, "publishedAt": "2026-12-06 18:22", "rule": "old"}, {"id": "wPlH9nuxWmE", "ch": "5060", "job": "senior-father-59years", "uploadDate": "2026-12-06", "title": "59년 만의 아버지 소식, 62세 아들은 보이스피싱인 줄 알았습니다", "length": "0:26", "lengthSec": 26, "publishedAt": null, "rule": "new"}, {"id": "WEgu-iTpvN4", "ch": "이슈", "job": "issue-yuna-aaa-nextwave", "uploadDate": "2026-12-06", "title": "자기 이름이 불리자 ITZY 유나의 반응… AAA 2026 넥스트 웨이브", "length": "0:23", "lengthSec": 23, "publishedAt": "2026-12-06 19:30", "rule": "new"}, {"id": "eSf-sFYySrU", "ch": "동물", "job": "zoo-polarbear-raft", "uploadDate": "2026-12-06", "title": "300kg 넘는 북극곰이 뗏목을 통째로 뒤집었다, 오리건 동물원 칼릭", "length": "0:23", "lengthSec": 23, "publishedAt": "2026-12-06 19:31", "rule": "new"}], "snaps": [{"t": "2026-12-04 17:45", "src": "쇼츠 수치 기록.md", "approx": true, "v": {"R4jm1tOiK0Q": {"views": 983, "recent60": 261, "retention": 61.1, "likes": 0, "subsDelta": 0}, "7T5I1k0O38Y": {"views": 997, "recent60": 259, "retention": 54.1, "likes": 7, "subsDelta": 0}, "8vlb0YdC3iE": {"views": 275, "recent60": 275, "retention": 46.8, "likes": 0, "subsDelta": 0}, "bX8xOVbermk": {"views": 877, "recent60": 209, "retention": 45.8, "likes": 0, "subsDelta": 0}, "x_c8GAgsAzw": {"views": 290, "recent60": 290, "retention": 42.6, "likes": 0, "subsDelta": 0}, "-BKcglpQiIg": {"views": 1100, "recent60": 296, "retention": 40.0, "likes": 7, "subsDelta": 1}}, "channels": {}, "failures": []}, {"t": "2026-12-05 08:47", "src": "쇼츠 수치 기록.md", "approx": true, "v": {"R4jm1tOiK0Q": {"views": 1900, "recent60": 48, "retention": 65.5, "likes": 0, "subsDelta": 0, "watchHours": 8.0}, "8vlb0YdC3iE": {"views": 1400, "recent60": 18, "retention": 52.9, "likes": 0, "subsDelta": 0, "watchHours": 5.2}, "x_c8GAgsAzw": {"views": 1200, "recent60": 0, "retention": 53.0, "likes": 0, "subsDelta": 0, "watchHours": 5.2}, "bX8xOVbermk": {"views": 1100, "recent60": 2, "retention": 49.2, "likes": 0, "subsDelta": 0, "watchHours": 3.2}, "-BKcglpQiIg": {"views": 1100, "recent60": 0, "retention": 40.5, "likes": 8, "subsDelta": 1, "watchHours": 2.5}, "7T5I1k0O38Y": {"views": 1000, "recent60": 0, "retention": 54.5, "likes": 7, "subsDelta": 0, "watchHours": 2.3}}, "channels": {}, "failures": []}, {"t": "2026-12-06 19:37", "src": "2026-12-06_1937.json", "approx": false, "v": {"-BKcglpQiIg": {"views": 1313, "recent60": null, "recent48h": 207, "retention": 42, "likes": 8, "comments": 0, "subsDelta": 1, "watchHours": 3, "avgViewSec": 8.2, "avgViewPct": 22.2}, "7T5I1k0O38Y": {"views": 1404, "recent60": null, "recent48h": 373, "retention": 56.9, "likes": 8, "comments": 1, "subsDelta": 1, "watchHours": 3.2, "avgViewSec": 8.2, "avgViewPct": 23.4}, "7cRA00uLfaw": {"views": 644, "recent60": 326, "recent48h": null, "retention": 57.9, "likes": 2, "comments": 0, "subsDelta": 0, "watchHours": 2.1, "avgViewSec": 11.7, "avgViewPct": 31.6}, "C-LGH-slP7s": {"views": 484, "recent60": 266, "recent48h": null, "retention": 52.6, "likes": 3, "comments": 0, "subsDelta": 1, "watchHours": 2.6, "avgViewSec": 19.3, "avgViewPct": 56.8}, "wPlH9nuxWmE": {"views": 332, "recent60": 332, "recent48h": null, "retention": 45.4, "likes": 1, "comments": 0, "subsDelta": 0, "watchHours": 0.6, "avgViewSec": 6.5, "avgViewPct": 25.0}, "R4jm1tOiK0Q": {"views": 3207, "recent60": null, "recent48h": 2018, "retention": 68.3, "likes": 0, "comments": 2, "subsDelta": 0, "watchHours": 14.5, "avgViewSec": 16.3, "avgViewPct": 47.9}, "bX8xOVbermk": {"views": 1282, "recent60": null, "recent48h": 163, "retention": 49, "likes": 0, "comments": 0, "subsDelta": 0, "watchHours": 3.5, "avgViewSec": 9.8, "avgViewPct": 31.6}, "U7IvBwG-Gt4": {"views": 502, "recent60": 231, "recent48h": null, "retention": 35.5, "likes": 0, "comments": 0, "subsDelta": 0, "watchHours": 1.1, "avgViewSec": 7.9, "avgViewPct": 25.5}, "CyQxHTQv4bk": {"views": 530, "recent60": 266, "recent48h": null, "retention": 57.6, "likes": 0, "comments": 0, "subsDelta": 0, "watchHours": 2.6, "avgViewSec": 17.7, "avgViewPct": 53.6}, "eSf-sFYySrU": {"views": 123, "recent60": 123, "recent48h": null, "retention": 44.8, "likes": 0, "comments": 0, "subsDelta": 0, "watchHours": 0.2, "avgViewSec": 5.9, "avgViewPct": 25.7}, "8vlb0YdC3iE": {"views": 1675, "recent60": null, "recent48h": 944, "retention": 53.3, "likes": 0, "comments": 0, "subsDelta": 0, "watchHours": 6, "avgViewSec": 12.9, "avgViewPct": 40.3}, "x_c8GAgsAzw": {"views": 1250, "recent60": null, "recent48h": 355, "retention": 53.1, "likes": 0, "comments": 1, "subsDelta": 0, "watchHours": 5.3, "avgViewSec": 15.3, "avgViewPct": 46.4}, "pfpBGwqm9dM": {"views": 538, "recent60": 289, "recent48h": null, "retention": 44.4, "likes": 0, "comments": 0, "subsDelta": 0, "watchHours": 1.3, "avgViewSec": 8.7, "avgViewPct": 26.4}, "kLH0YzpjFIc": {"views": 632, "recent60": 334, "recent48h": null, "retention": 52.7, "likes": 0, "comments": 0, "subsDelta": 0, "watchHours": 3, "avgViewSec": 17.1, "avgViewPct": 55.2}, "WEgu-iTpvN4": {"views": 142, "recent60": 142, "recent48h": null, "retention": 40.3, "likes": 0, "comments": 0, "subsDelta": 0, "watchHours": 0.2, "avgViewSec": 5.1, "avgViewPct": 22.2}}, "channels": {"5060": {"name": "5060톡", "channelId": "UC2ROqeM4iuI7FlSwJ9IeCMg", "subscribers": 4}, "동물": {"name": "동물속사정", "channelId": "UC7PYX7xG1PIia7XvP60oyYw", "subscribers": 15}, "이슈": {"name": "이슈속사정", "channelId": "UCx4bShQC8tlIREObIN_rW0A", "subscribers": 2}}, "failures": [], "durationSec": 109}]}</script>
+<script>
+(function () {
+const D = JSON.parse(document.getElementById("data").textContent);
+const CH = Object.keys(D.channels);
+const CVAR = {}; CH.forEach((k, i) => CVAR[k] = "var(--s" + (i + 1) + ")");
+const SVGNS = "http://www.w3.org/2000/svg";
+const fmt = (n) => n == null ? "—" : Math.round(n).toLocaleString("ko-KR");
+const pct = (n) => n == null ? "—" : (+n).toFixed(1) + "%";
+const tms = (s) => { const m = String(s).match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)/); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : null; };
+const md = (ms) => { const d = new Date(ms); return (d.getUTCMonth() + 1) + "/" + d.getUTCDate(); };
+const hm = (ms) => { const d = new Date(ms); return md(ms) + " " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
+const el = (tag, attrs, text) => { const e = document.createElement(tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const sv = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); return e; };
+const short = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+
+const snaps = D.snaps.map((s) => Object.assign({}, s, { ms: tms(s.t) }));
+const real = snaps.filter((s) => !s.approx);
+const lastSnap = real.length ? real[real.length - 1] : snaps[snaps.length - 1];
+const latest = (id) => { for (let i = snaps.length - 1; i >= 0; i--) if (snaps[i].v[id] && snaps[i].v[id].views != null) return snaps[i].v[id]; return {}; };
+const prevOf = (id) => { let n = 0; for (let i = snaps.length - 1; i >= 0; i--) if (snaps[i].v[id] && snaps[i].v[id].views != null) { if (n++ === 1) return { s: snaps[i], v: snaps[i].v[id] }; } return null; };
+const V = D.videos.map((v) => { const L = latest(v.id); const pubMs = v.publishedAt ? tms(v.publishedAt) : null;
+  return Object.assign({}, v, L, { pubMs, ageH: pubMs ? (lastSnap.ms - pubMs) / 36e5 : null }); });
+let filter = "all";
+
+// ---------- 머리말·요약 ----------
+document.getElementById("lastwhen").textContent = lastSnap.t.slice(5).replace("-", "/");
+(function () {
+  const min = Math.round((Date.now() - (lastSnap.ms - 9 * 36e5)) / 6e4);
+  document.getElementById("lastago").textContent = min < 0 ? "" : min < 60 ? min + "분 전" : min < 2880 ? Math.floor(min / 60) + "시간 " + (min % 60) + "분 전" : Math.floor(min / 1440) + "일 전";
+})();
+document.getElementById("asof").textContent = "마지막 수집 " + lastSnap.t + (lastSnap.durationSec ? " (수집 " + lastSnap.durationSec + "초)" : "") + " · 기록된 시점 " + snaps.length + "개 · 영상 " + V.length + "편";
+const tiles = document.getElementById("tiles");
+const total = V.reduce((a, v) => a + (v.views || 0), 0);
+const t0 = el("div", { class: "tile" }); t0.append(el("div", { class: "lab" }, "전체 조회수"), el("div", { class: "hero" }, fmt(total)), el("div", { class: "note" }, "채널 3개 · " + V.length + "편 합계"));
+tiles.append(t0);
+CH.forEach((k) => {
+  const vs = V.filter((v) => v.ch === k); const sum = vs.reduce((a, v) => a + (v.views || 0), 0);
+  const sub = (lastSnap.channels[k] || {}).subscribers;
+  const t = el("div", { class: "tile" });
+  const lab = el("div", { class: "lab" }); const d = el("span", { class: "dot" }); d.style.background = CVAR[k]; lab.append(d, document.createTextNode(D.channels[k].name));
+  t.append(lab, el("div", { class: "val" }, fmt(sum)), el("div", { class: "note" }, "조회수 · 구독자 " + fmt(sub) + "명 · " + vs.length + "편"));
+  tiles.append(t);
+});
+
+// ---------- 규칙 비교 ----------
+(function () {
+  const avg = (arr, f) => { const xs = arr.map(f).filter((x) => x != null && !isNaN(x)); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+  const groups = [
+    ["새 규칙 (북극곰·유나·59년 아버지)", V.filter((v) => v.rule === "new")],
+    ["옛 규칙 — 12-06에 올린 편", V.filter((v) => v.rule === "old" && v.uploadDate === "2026-12-06")],
+    ["옛 규칙 — 전체", V.filter((v) => v.rule === "old")],
+  ];
+  const t = document.getElementById("cmp");
+  const hr = el("tr"); ["묶음", "편수", "평균 길이", "평균 올린 뒤", "평균 조회수", "평균 계속 시청함", "평균 시청 비율(어림)", "평균 좋아요"].forEach((h, i) => hr.append(el("th", i ? { class: "n" } : {}, h)));
+  t.append(hr);
+  groups.forEach(([name, g]) => {
+    const tr = el("tr");
+    tr.append(el("td", {}, name), el("td", { class: "n" }, g.length + "편"),
+      el("td", { class: "n" }, (avg(g, (v) => v.lengthSec) || 0).toFixed(0) + "초"),
+      el("td", { class: "n" }, avg(g, (v) => v.ageH) == null ? "—" : avg(g, (v) => v.ageH).toFixed(1) + "시간"),
+      el("td", { class: "n" }, fmt(avg(g, (v) => v.views))),
+      el("td", { class: "n" }, pct(avg(g, (v) => v.retention))),
+      el("td", { class: "n" }, pct(avg(g, (v) => v.avgViewPct))),
+      el("td", { class: "n" }, avg(g, (v) => v.likes) == null ? "—" : avg(g, (v) => v.likes).toFixed(1)));
+    t.append(tr);
+  });
+  document.getElementById("cmpsub").textContent = "새 규칙 편은 올린 지 얼마 안 돼 조회수를 나란히 비교하기엔 이르다. 먼저 「계속 시청함」과 평균 시청 비율을 본다. 같은 날 올린 옛 규칙 편과 견주는 줄이 더 공정하다.";
+})();
+
+// ---------- 필터 ----------
+const fl = document.getElementById("filters");
+[["all", "전체"]].concat(CH.map((k) => [k, D.channels[k].name])).forEach(([k, name]) => {
+  const b = el("button", { type: "button", "aria-pressed": k === filter ? "true" : "false" });
+  if (k !== "all") { const d = el("span", { class: "dot" }); d.style.background = CVAR[k]; b.append(d); }
+  b.append(document.createTextNode(name));
+  b.addEventListener("click", () => { filter = k; fl.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false")); render(); });
+  fl.append(b);
+});
+const shown = () => V.filter((v) => filter === "all" || v.ch === filter);
+
+// ---------- 툴팁 ----------
+const tip = document.getElementById("tip");
+function showTip(x, y, head, rows) {
+  tip.replaceChildren(); tip.append(el("div", { class: "hd" }, head));
+  rows.forEach((r) => { const row = el("div", { class: "row" }); const k = el("span", { class: "lkey" }); k.style.background = r.color; row.append(k, el("b", {}, r.value), el("span", { class: "t" }, r.label)); tip.append(row); });
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(window.innerWidth - w - 8, x + 14) + "px";
+  tip.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, y - h / 2)) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+function niceStep(m) { const raw = Math.max(m, 4) / 4; const p = Math.pow(10, Math.floor(Math.log10(raw))); for (const k of [1, 2, 2.5, 5, 10]) if (k * p >= raw) return k * p; return 10 * p; }
+function niceMax(m) { const st = niceStep(m); return Math.ceil(Math.max(m, 1) / st) * st; }
+function ticks(max) { const st = niceStep(max); const out = []; for (let v = 0; v <= max + 1e-9; v += st) out.push(v); return out; }
+const yfmt = (v) => v >= 10000 ? (v / 1000) + "K" : Math.round(v).toLocaleString("ko-KR");
+
+function legend(id, extra) {
+  const lg = document.getElementById(id); lg.replaceChildren();
+  CH.forEach((k) => { if (filter !== "all" && filter !== k) return; const s = el("span"); const d = el("span", { class: id === "lg1" ? "lkey" : "dot" }); d.style.background = CVAR[k]; s.append(d, document.createTextNode(D.channels[k].name)); lg.append(s); });
+  if (extra) extra(lg);
+}
+
+// ---------- 선 그래프 ----------
+function renderLine() {
+  legend("lg1");
+  const box = document.getElementById("line"); box.replaceChildren();
+  const vids = shown();
+  const W = 560, H = 320, m = { l: 48, r: 118, t: 12, b: 28 };
+  const series = vids.map((v) => {
+    const pts = [];
+    snaps.forEach((s) => { const x = s.v[v.id]; if (x && x.views != null) pts.push({ ms: s.ms, y: x.views, snap: s }); });
+    if (v.pubMs && (!pts.length || v.pubMs < pts[0].ms)) pts.unshift({ ms: v.pubMs, y: 0, start: true });
+    return { v, pts };
+  }).filter((s) => s.pts.length);
+  const times = snaps.filter((s) => vids.some((v) => s.v[v.id] && s.v[v.id].views != null)).map((s) => s.ms);
+  const all = series.flatMap((s) => s.pts);
+  if (!all.length) return;
+  const x0 = Math.min(...all.map((p) => p.ms)), x1 = Math.max(...times);
+  const yMax = niceMax(Math.max(...all.map((p) => p.y)) * 1.05);
+  const X = (ms) => m.l + (ms - x0) / Math.max(1, x1 - x0) * (W - m.l - m.r);
+  const Y = (y) => H - m.b - y / yMax * (H - m.t - m.b);
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, tabindex: "0", role: "img", "aria-label": "영상별 조회수 추이 선 그래프. 값은 아래 표에도 있음." });
+  ticks(yMax).forEach((t) => { svg.append(sv("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t), stroke: t === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 })); const tx = sv("text", { x: m.l - 6, y: Y(t) + 4, "text-anchor": "end" }); tx.textContent = yfmt(t); svg.append(tx); });
+  const day0 = Math.floor(x0 / 864e5) * 864e5;
+  for (let d = day0; d <= x1; d += 432e5) { if (d < x0) continue; const tx = sv("text", { x: X(d), y: H - 8, "text-anchor": "middle" }); tx.textContent = d % 864e5 === 0 ? md(d) : "12시"; svg.append(tx); svg.append(sv("line", { x1: X(d), x2: X(d), y1: H - m.b, y2: H - m.b + 4, stroke: "var(--axis)" })); }
+  series.forEach((s) => {
+    const d = s.pts.map((p, i) => (i ? "L" : "M") + X(p.ms).toFixed(1) + "," + Y(p.y).toFixed(1)).join("");
+    svg.append(sv("path", { d, fill: "none", stroke: CVAR[s.v.ch], "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  });
+  series.forEach((s) => s.pts.forEach((p) => { if (!p.start) svg.append(sv("circle", { cx: X(p.ms), cy: Y(p.y), r: 4, fill: CVAR[s.v.ch], stroke: "var(--surface)", "stroke-width": 2 })); }));
+  // 끝 라벨: 조회수 상위 3편
+  const top = series.slice().sort((a, b) => b.pts[b.pts.length - 1].y - a.pts[a.pts.length - 1].y).slice(0, 3);
+  let lastY = -99;
+  top.sort((a, b) => a.pts[a.pts.length - 1].y - b.pts[b.pts.length - 1].y).reverse().forEach((s) => {
+    const p = s.pts[s.pts.length - 1]; let y = Y(p.y) + 4; if (y - lastY < 13) y = lastY + 13; lastY = y;
+    const tx = sv("text", { x: X(p.ms) + 8, y, class: "lbl" }); tx.textContent = short(s.v.title, 11) + " " + fmt(p.y); svg.append(tx);
+  });
+  // 십자선
+  const cross = sv("line", { y1: m.t, y2: H - m.b, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" });
+  svg.append(cross);
+  const hit = sv("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" });
+  svg.append(hit);
+  let idx = times.length - 1;
+  const show = (i, cx, cy) => {
+    idx = i; const ms = times[i]; const s = snaps.find((q) => q.ms === ms);
+    cross.setAttribute("x1", X(ms)); cross.setAttribute("x2", X(ms)); cross.setAttribute("visibility", "visible");
+    const rows = vids.filter((v) => s.v[v.id] && s.v[v.id].views != null).sort((a, b) => s.v[b.id].views - s.v[a.id].views)
+      .map((v) => ({ color: CVAR[v.ch], value: fmt(s.v[v.id].views), label: short(v.title, 26) }));
+    showTip(cx, cy, hm(ms) + (s.approx ? " · 기록.md 값" : " 수집"), rows);
+  };
+  const near = (clientX) => { const r = svg.getBoundingClientRect(); const vx = (clientX - r.left) / r.width * W; let bi = 0; times.forEach((t, i) => { if (Math.abs(X(t) - vx) < Math.abs(X(times[bi]) - vx)) bi = i; }); return bi; };
+  svg.addEventListener("pointermove", (e) => show(near(e.clientX), e.clientX, e.clientY));
+  svg.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  svg.addEventListener("focus", () => { const r = svg.getBoundingClientRect(); show(idx, r.left + X(times[idx]) / W * r.width, r.top + r.height / 2); });
+  svg.addEventListener("blur", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  svg.addEventListener("keydown", (e) => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; e.preventDefault(); const i = Math.max(0, Math.min(times.length - 1, idx + (e.key === "ArrowLeft" ? -1 : 1))); const r = svg.getBoundingClientRect(); show(i, r.left + X(times[i]) / W * r.width, r.top + r.height / 2); });
+  box.append(svg);
+}
+
+// ---------- 산점도 ----------
+function renderScatter() {
+  legend("lg2", (lg) => { const s = el("span"); s.append(el("span", { class: "dot hollow" }), document.createTextNode("속 빈 점 = 새 규칙 편")); lg.append(s); });
+  const box = document.getElementById("scatter"); box.replaceChildren();
+  const vids = shown().filter((v) => v.retention != null && v.views != null);
+  if (!vids.length) return;
+  const W = 560, H = 320, m = { l: 48, r: 24, t: 12, b: 36 };
+  let xa = Math.floor(Math.min(...vids.map((v) => v.retention), 70) / 10) * 10 - 0, xb = Math.ceil(Math.max(...vids.map((v) => v.retention), 70) / 10) * 10;
+  if (xb - xa < 20) xa = xb - 20;
+  const yMax = niceMax(Math.max(...vids.map((v) => v.views)) * 1.05);
+  const X = (x) => m.l + (x - xa) / (xb - xa) * (W - m.l - m.r);
+  const Y = (y) => H - m.b - y / yMax * (H - m.t - m.b);
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "계속 시청함 비율과 조회수 산점도. 값은 아래 표에도 있음." });
+  ticks(yMax).forEach((t) => { svg.append(sv("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t), stroke: t === 0 ? "var(--axis)" : "var(--grid)" })); const tx = sv("text", { x: m.l - 6, y: Y(t) + 4, "text-anchor": "end" }); tx.textContent = yfmt(t); svg.append(tx); });
+  for (let x = xa; x <= xb; x += 10) { const tx = sv("text", { x: X(x), y: H - m.b + 16, "text-anchor": "middle" }); tx.textContent = x + "%"; svg.append(tx); }
+  const xt = sv("text", { x: (m.l + W - m.r) / 2, y: H - 4, "text-anchor": "middle" }); xt.textContent = "계속 시청함 (넘기지 않고 본 비율)"; svg.append(xt);
+  svg.append(sv("line", { x1: X(70), x2: X(70), y1: m.t, y2: H - m.b, stroke: "var(--axis)" }));
+  const t70 = sv("text", { x: X(70) + 4, y: m.t + 10 }); t70.textContent = "70%"; svg.append(t70);
+  const top = vids.slice().sort((a, b) => b.views - a.views).slice(0, 3).map((v) => v.id);
+  vids.slice().sort((a, b) => a.views - b.views).forEach((v) => {
+    const cx = X(v.retention), cy = Y(v.views);
+    const g = sv("g", { tabindex: "0", role: "img", "aria-label": v.title + " 조회수 " + fmt(v.views) + " 계속 시청함 " + pct(v.retention) });
+    g.append(sv("circle", { cx, cy, r: 12, fill: "transparent" }));
+    g.append(v.rule === "new" ? sv("circle", { cx, cy, r: 5, fill: "var(--surface)", stroke: CVAR[v.ch], "stroke-width": 2.5 }) : sv("circle", { cx, cy, r: 5, fill: CVAR[v.ch], stroke: "var(--surface)", "stroke-width": 2 }));
+    const tipOn = (e) => { const r = g.getBoundingClientRect(); showTip(e && e.clientX ? e.clientX : r.right, e && e.clientY ? e.clientY : r.top, D.channels[v.ch].name + (v.rule === "new" ? " · 새 규칙" : ""), [
+      { color: CVAR[v.ch], value: fmt(v.views), label: short(v.title, 30) },
+      { color: "transparent", value: pct(v.retention), label: "계속 시청함" },
+      { color: "transparent", value: pct(v.avgViewPct), label: "평균 시청 비율(어림)" },
+      { color: "transparent", value: v.ageH == null ? "—" : v.ageH.toFixed(1) + "시간", label: "올린 뒤" }]); };
+    g.addEventListener("pointermove", tipOn); g.addEventListener("pointerleave", hideTip); g.addEventListener("focus", () => tipOn()); g.addEventListener("blur", hideTip);
+    svg.append(g);
+    if (top.includes(v.id)) { const right = cx < W - 160; const tx = sv("text", { x: cx + (right ? 9 : -9), y: cy + 4, class: "lbl", "text-anchor": right ? "start" : "end" }); tx.textContent = short(v.title, 12); svg.append(tx); }
+  });
+  box.append(svg);
+}
+
+// ---------- 표 ----------
+function renderTable() {
+  const t = document.getElementById("tbl"); t.replaceChildren();
+  const hr = el("tr");
+  [["채널"], ["제목"], ["게시", "n"], ["길이", "n"], ["조회수", "n"], ["직전 수집 대비", "n"], ["최근 60분 (2일 뒤엔 48시간)", "n"], ["계속 시청함", "n"], ["평균 시청 (비율)", "n"], ["좋아요", "n"], ["댓글", "n"], ["구독", "n"]].forEach(([h, c]) => hr.append(el("th", c ? { class: c } : {}, h)));
+  t.append(hr);
+  shown().slice().sort((a, b) => (b.views || 0) - (a.views || 0)).forEach((v) => {
+    const tr = el("tr");
+    const c = el("td"); const cc = el("div", { class: "chcell" }); const d = el("span", { class: "dot" }); d.style.background = CVAR[v.ch]; cc.append(d, document.createTextNode(D.channels[v.ch].name)); c.append(cc);
+    const ti = el("td"); const a = el("a", { href: "https://youtube.com/shorts/" + v.id, target: "_blank", rel: "noopener" }, v.title); a.style.color = "inherit"; ti.append(a); if (v.rule === "new") ti.append(el("span", { class: "tag" }, "새 규칙"));
+    const pv = prevOf(v.id);
+    let delta = "—"; if (pv && v.views != null) { const h = (lastSnap.ms - pv.s.ms) / 36e5; delta = (pv.s.approx ? "≈" : "") + (v.views - pv.v.views >= 0 ? "+" : "") + fmt(v.views - pv.v.views) + " / " + (h < 48 ? h.toFixed(0) + "시간" : (h / 24).toFixed(1) + "일"); }
+    const rec = el("td", { class: "n" }); if (v.recent60 != null) rec.textContent = fmt(v.recent60); else if (v.recent48h != null) { rec.append(el("span", { class: "muted" }, "48시간 " + fmt(v.recent48h))); } else rec.textContent = "—";
+    const avgv = v.avgViewSec == null ? "—" : v.avgViewSec.toFixed(0) + "초 (" + pct(v.avgViewPct) + ")";
+    const subd = v.subsDelta == null ? "—" : (v.subsDelta > 0 ? "+" : "") + v.subsDelta;
+    tr.append(c, ti, el("td", { class: "n" }, v.publishedAt ? v.publishedAt.slice(5).replace("-", "/") : v.uploadDate.slice(5).replace("-", "/")),
+      el("td", { class: "n" }, v.length || "—"), el("td", { class: "n" }, fmt(v.views)), el("td", { class: "n" }, delta), rec,
+      el("td", { class: "n" }, pct(v.retention)), el("td", { class: "n" }, avgv), el("td", { class: "n" }, fmt(v.likes)), el("td", { class: "n" }, fmt(v.comments)), el("td", { class: "n" }, subd));
+    t.append(tr);
+  });
+  document.getElementById("tblsub").textContent = "조회수 순. 마지막 수집(" + lastSnap.t + ") 기준. 「직전 수집 대비」는 그 영상이 기록된 바로 앞 시점과의 차이(≈는 기록.md의 반올림 값과 비교).";
+}
+
+function render() { renderLine(); renderScatter(); renderTable(); hideTip(); }
+render();
+
+const fails = lastSnap.failures || [];
+if (fails.length) { document.getElementById("failcard").style.display = "block"; const ul = document.getElementById("fails"); fails.forEach((f) => ul.append(el("li", {}, f.where + ": " + f.error))); }
+})();
+</script>
+</body>
+</html>
